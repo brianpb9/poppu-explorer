@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Poppu World – A Magical Learning Adventure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  font-family:'Inter',sans-serif;
+  background:#F6EAD6;
+  color:#3D2C2E;
+  overflow-x:hidden;
+  cursor:none;
+  -webkit-font-smoothing:antialiased;
+}
+::selection { background:#FFC64D; color:#3D2C2E; }
+
+/* ===== CANVAS ===== */
+#particles-canvas {
+  position:fixed; top:0; left:0; width:100%; height:100%;
+  pointer-events:none; z-index:0;
+}
+
+/* ===== CUSTOM CURSOR ===== */
+.cursor-main {
+  position:fixed; top:0; left:0;
+  width:24px; height:24px;
+  border-radius:50%;
+  background:#FFC64D;
+  pointer-events:none;
+  z-index:99999;
+  transform:translate(-50%,-50%);
+  transition: width 0.25s cubic-bezier(0.34,1.56,0.64,1),
+              height 0.25s cubic-bezier(0.34,1.56,0.64,1),
+              background 0.5s ease;
+  mix-blend-mode: difference;
+}
+.cursor-trail {
+  position:fixed; top:0; left:0;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:99998;
+  transform:translate(-50%,-50%);
+  transition: background 0.5s ease;
+}
+.cursor-trail:nth-child(2) { width:14px; height:14px; opacity:0.6; }
+.cursor-trail:nth-child(3) { width:10px; height:10px; opacity:0.35; }
+.cursor-trail:nth-child(4) { width:6px;  height:6px;  opacity:0.2; }
+.cursor-main.magnetic { width:40px; height:40px; background:#B7E0C9; mix-blend-mode:normal; }
+.cursor-main.clicking { width:16px; height:16px; transform:translate(-50%,-50%) scale(0.8); }
+
+/* Act color classes */
+.act-forest  .cursor-main, .act-forest  .cursor-trail { background:#FFC64D; }
+.act-games   .cursor-main, .act-games   .cursor-trail { background:#00C9DB; }
+.act-friends .cursor-main, .act-friends .cursor-trail { background:#FFFFFF; }
+.act-cta     .cursor-main, .act-cta     .cursor-trail { background:#B7E0C9; }
+
+/* ===== SCROLL CONTAINER ===== */
+#scroll-container {
+  position:relative; z-index:1;
+}
+
+/* ===== SECTIONS ===== */
+.section {
+  min-height:100vh;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  padding:80px 24px;
+  position:relative;
+  transition: opacity 0.8s ease, transform 0.8s ease;
+}
+
+/* ===== HERO ===== */
+#hero {
+  min-height:100vh;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  text-align:center;
+  position:relative;
+  background: linear-gradient(180deg, #F6EAD6 0%, #E8D5B7 50%, #F6EAD6 100%);
+  overflow:hidden;
+}
+.hero-bg-overlay {
+  position:absolute; inset:0;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255,198,77,0.15) 0%, transparent 70%);
+  z-index:0;
+}
+.hero-content { position:relative; z-index:2; }
+.hero-title {
+  font-family:'Outfit',sans-serif;
+  font-size:clamp(48px,10vw,120px);
+  font-weight:900;
+  letter-spacing:-0.03em;
+  color:#3D2C2E;
+  text-shadow: 3px 3px 0px #FFC64D, 6px 6px 0px rgba(183,224,201,0.4);
+  animation: heroPopIn 1s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  opacity:0;
+  transform:translateY(40px);
+}
+@keyframes heroPopIn {
+  to { opacity:1; transform:translateY(0); }
+}
+.hero-tagline {
+  font-family:'Outfit',sans-serif;
+  font-size:clamp(18px,3vw,28px);
+  font-weight:500;
+  color:#5C4A4D;
+  margin-top:16px;
+  opacity:0;
+  animation: heroPopIn 1s 0.3s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+.hero-subtitle {
+  font-family:'Fredoka',sans-serif;
+  font-size:clamp(16px,2.5vw,22px);
+  font-weight:500;
+  color:#7A6B6E;
+  margin-top:8px;
+  opacity:0;
+  animation: heroPopIn 1s 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+.hero-scroll-hint {
+  position:absolute; bottom:40px;
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+  opacity:0;
+  animation: heroPopIn 1s 1s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+.hero-scroll-hint span {
+  font-family:'Fredoka',sans-serif;
+  font-size:14px; color:#7A6B6E; letter-spacing:0.05em;
+}
+.scroll-arrow {
+  width:32px; height:32px;
+  border-right:3px solid #FFC64D;
+  border-bottom:3px solid #FFC64D;
+  transform:rotate(45deg);
+  animation: scrollBounce 2s ease-in-out infinite;
+}
+@keyframes scrollBounce {
+  0%,100% { transform:rotate(45deg) translateY(0); }
+  50% { transform:rotate(45deg) translateY(8px); }
+}
+
+/* ===== FLOATING ELEMENTS ===== */
+.floating-shape {
+  position:absolute; border-radius:50%; pointer-events:none; z-index:0;
+  animation: floatAway 6s ease-in-out infinite;
+}
+.floating-shape.shape-1 { width:60px; height:60px; background:rgba(255,198,77,0.3); top:20%; left:10%; animation-delay:0s; }
+.floating-shape.shape-2 { width:40px; height:40px; background:rgba(183,224,201,0.4); top:60%; right:12%; animation-delay:1.5s; }
+.floating-shape.shape-3 { width:50px; height:50px; background:rgba(255,198,77,0.25); top:30%; right:20%; animation-delay:3s; }
+.floating-shape.shape-4 { width:35px; height:35px; background:rgba(183,224,201,0.35); top:70%; left:15%; animation-delay:4.5s; }
+.floating-shape.shape-5 { width:70px; height:70px; background:rgba(255,198,77,0.2); top:45%; left:50%; animation-delay:2s; }
+@keyframes floatAway {
+  0%,100% { transform:translateY(0) rotate(0deg); }
+  33% { transform:translateY(-20px) rotate(120deg); }
+  66% { transform:translateY(10px) rotate(240deg); }
+}
+
+/* ===== ACT 1: FOREST ===== */
+#act-forest {
+  background: linear-gradient(180deg, #F6EAD6 0%, #E2F0DC 50%, #F6EAD6 100%);
+}
+.act-label {
+  font-family:'Fredoka',sans-serif;
+  font-size:14px; font-weight:600;
+  text-transform:uppercase; letter-spacing:0.15em;
+  color:#B7E0C9;
+  margin-bottom:16px;
+}
+.section-title {
+  font-family:'Outfit',sans-serif;
+  font-size:clamp(32px,6vw,64px);
+  font-weight:800;
+  color:#3D2C2E;
+  text-align:center;
+  margin-bottom:16px;
+}
+.section-desc {
+  font-family:'Inter',sans-serif;
+  font-size:clamp(16px,2vw,20px);
+  color:#5C4A4D;
+  text-align:center;
+  max-width:600px;
+  line-height:1.6;
+}
+.poppu-reveal {
+  width:clamp(150px,30vw,280px);
+  height:clamp(150px,30vw,280px);
+  border-radius:50%;
+  background: radial-gradient(circle, #FFC64D 0%, #FFB347 50%, #FF8C00 100%);
+  margin:40px 0 24px;
+  position:relative;
+  animation: poppuBounce 3s cubic-bezier(0.34,1.56,0.64,1) infinite;
+  box-shadow: 0 0 60px rgba(255,198,77,0.4), 0 0 100px rgba(255,198,77,0.2);
+}
+.poppu-reveal::after {
+  content:''; position:absolute;
+  width:60px; height:60px;
+  background:#FFFFFF;
+  border-radius:50%;
+  top:25%; left:50%;
+  transform:translateX(-50%);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+.poppu-reveal::before {
+  content:''; position:absolute;
+  width:30px; height:30px;
+  background:#FFFFFF;
+  border-radius:50%;
+  top:55%; left:35%;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  z-index:1;
+}
+.poppu-face {
+  position:absolute; z-index:2;
+  top:50%; left:50%; transform:translate(-50%,-50%);
+  font-size:clamp(24px,4vw,40px);
+}
+@keyframes poppuBounce {
+  0%,100% { transform:translateY(0) scale(1); }
+  20% { transform:translateY(-15px) scale(1.05); }
+  40% { transform:translateY(0) scale(1); }
+  60% { transform:translateY(-8px) scale(1.02); }
+  80% { transform:translateY(0) scale(1); }
+}
+.forest-elements { display:flex; gap:24px; margin-top:40px; flex-wrap:wrap; justify-content:center; }
+.forest-item {
+  font-family:'Fredoka',sans-serif;
+  font-size:clamp(28px,5vw,48px);
+  opacity:0.7;
+  animation: floatAway 5s ease-in-out infinite;
+}
+.forest-item:nth-child(2) { animation-delay:0.8s; }
+.forest-item:nth-child(3) { animation-delay:1.6s; }
+.forest-item:nth-child(4) { animation-delay:2.4s; }
+.forest-item:nth-child(5) { animation-delay:3.2s; }
+
+/* ===== ACT 2: GAMES ===== */
+#act-games {
+  background: linear-gradient(180deg, #F6EAD6 0%, #FDF2E0 50%, #F6EAD6 100%);
+}
+.games-grid {
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px,1fr));
+  gap:32px;
+  max-width:1100px;
+  width:100%;
+  margin-top:48px;
+  padding:0 16px;
+}
+.game-card {
+  background: rgba(255,255,255,0.8);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-radius:24px;
+  padding:40px 32px;
+  text-align:center;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  border: 2px solid rgba(255,198,77,0.2);
+  transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1),
+              box-shadow 0.4s ease;
+  cursor:none;
+}
+.game-card:hover {
+  transform:translateY(-8px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.1);
+  border-color:rgba(255,198,77,0.5);
+}
+.game-icon {
+  font-size:clamp(48px,8vw,72px);
+  margin-bottom:16px;
+  display:block;
+}
+.game-title {
+  font-family:'Fredoka',sans-serif;
+  font-weight:700;
+  font-size:clamp(20px,3vw,28px);
+  color:#3D2C2E;
+  margin-bottom:8px;
+}
+.game-desc {
+  font-family:'Inter',sans-serif;
+  font-size:15px;
+  color:#5C4A4D;
+  line-height:1.5;
+}
+
+/* ===== ACT 3: FRIENDS ===== */
+#act-friends {
+  background: linear-gradient(180deg, #F6EAD6 0%, #F0E8F6 50%, #F6EAD6 100%);
+}
+.friends-grid {
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px,1fr));
+  gap:32px;
+  max-width:1000px;
+  width:100%;
+  margin-top:48px;
+  padding:0 16px;
+}
+.friend-card {
+  background: rgba(255,255,255,0.85);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-radius:28px;
+  padding:36px 28px;
+  text-align:center;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  border: 2px solid rgba(183,224,201,0.3);
+  transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1),
+              box-shadow 0.4s ease;
+}
+.friend-card:hover {
+  transform:translateY(-8px) scale(1.02);
+  box-shadow: 0 16px 48px rgba(0,0,0,0.12);
+}
+.friend-avatar {
+  width:120px; height:120px;
+  border-radius:50%;
+  margin:0 auto 20px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:56px;
+  position:relative;
+}
+.friend-zaza  { background: linear-gradient(135deg, #FF9AA2, #FFB7B2); box-shadow: 0 0 30px rgba(255,154,162,0.3); }
+.friend-peeky { background: linear-gradient(135deg, #FFDAC1, #FFC64D); box-shadow: 0 0 30px rgba(255,198,77,0.3); }
+.friend-orby  { background: linear-gradient(135deg, #B5EAD7, #B7E0C9); box-shadow: 0 0 30px rgba(183,224,201,0.3); }
+.friend-name {
+  font-family:'Fredoka',sans-serif;
+  font-weight:700;
+  font-size:clamp(20px,3vw,26px);
+  color:#3D2C2E;
+  margin-bottom:4px;
+}
+.friend-role {
+  font-family:'Outfit',sans-serif;
+  font-size:14px;
+  color:#7A6B6E;
+  margin-bottom:12px;
+}
+.friend-desc {
+  font-family:'Inter',sans-serif;
+  font-size:14px;
+  color:#5C4A4D;
+  line-height:1.5;
+}
+
+/* Entry animations for friends */
+.friend-card { opacity:0; transform:translateY(30px); }
+.friend-card.visible {
+  animation: cardPopIn 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+.friend-card:nth-child(2).visible { animation-delay:0.15s; }
+.friend-card:nth-child(3).visible { animation-delay:0.3s; }
+@keyframes cardPopIn {
+  to { opacity:1; transform:translateY(0); }
+}
+
+/* ===== ACT 4: CTA ===== */
+#act-cta {
+  background: linear-gradient(180deg, #F6EAD6 0%, #E2F0DC 30%, #F6EAD6 100%);
+  min-height:100vh;
+}
+.cta-box {
+  background: rgba(255,255,255,0.9);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border-radius:32px;
+  padding:clamp(40px,8vw,72px) clamp(24px,6vw,56px);
+  text-align:center;
+  max-width:600px;
+  width:90%;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.08);
+  border: 2px solid rgba(255,198,77,0.3);
+  margin-top:32px;
+}
+.cta-title {
+  font-family:'Outfit',sans-serif;
+  font-size:clamp(28px,5vw,48px);
+  font-weight:800;
+  color:#3D2C2E;
+  margin-bottom:12px;
+}
+.cta-desc {
+  font-family:'Inter',sans-serif;
+  font-size:clamp(16px,2.5vw,20px);
+  color:#5C4A4D;
+  margin-bottom:32px;
+  line-height:1.5;
+}
+.cta-button {
+  display:inline-block;
+  font-family:'Fredoka',sans-serif;
+  font-weight:700;
+  font-size:clamp(18px,3vw,24px);
+  color:#3D2C2E;
+  background: linear-gradient(135deg, #FFC64D, #FFB347);
+  padding:16px 48px;
+  border-radius:50px;
+  border:none;
+  text-decoration:none;
+  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1),
+              box-shadow 0.3s ease;
+  box-shadow: 0 4px 20px rgba(255,198,77,0.4);
+  cursor:none;
+  letter-spacing:0.02em;
+}
+.cta-button:hover {
+  transform:scale(1.08);
+  box-shadow: 0 8px 32px rgba(255,198,77,0.5);
+}
+.cta-button:active {
+  transform:scale(0.95);
+}
+.store-badges {
+  display:flex; gap:16px; margin-top:32px;
+  justify-content:center; flex-wrap:wrap;
+}
+.store-badge {
+  background:#3D2C2E;
+  color:#F6EAD6;
+  font-family:'Inter',sans-serif;
+  font-weight:600;
+  font-size:14px;
+  padding:12px 24px;
+  border-radius:50px;
+  text-decoration:none;
+  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  cursor:none;
+}
+.store-badge:hover { transform:scale(1.05); }
+
+/* ===== PROGRESS INDICATOR ===== */
+.scroll-progress {
+  position:fixed; top:0; left:0;
+  height:3px;
+  background: linear-gradient(90deg, #FFC64D, #B7E0C9, #FFC64D);
+  z-index:1000;
+  transition: width 0.1s linear;
+}
+.act-indicator {
+  position:fixed; right:24px; top:50%;
+  transform:translateY(-50%);
+  display:flex; flex-direction:column; gap:12px;
+  z-index:1000;
+}
+.act-dot {
+  width:10px; height:10px;
+  border-radius:50%;
+  background:rgba(61,44,46,0.2);
+  transition: background 0.3s ease, transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+.act-dot.active { background:#FFC64D; transform:scale(1.5); }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width:768px) {
+  .games-grid { grid-template-columns:1fr; max-width:400px; }
+  .friends-grid { grid-template-columns:1fr; max-width:360px; }
+  .act-indicator { display:none; }
+  .forest-elements { gap:12px; }
+}
+@media (max-width:480px) {
+  .section { padding:60px 16px; }
+  .game-card { padding:28px 20px; }
+  .hero-title { font-size:42px; }
+}
+
+/* ===== VISIBILITY ===== */
+.section-content { opacity:0; transform:translateY(30px); transition: all 0.8s cubic-bezier(0.34,1.56,0.64,1); }
+.section-content.visible { opacity:1; transform:translateY(0); }
+</style>
+</head>
+<body class="act-forest">
+
+<div class="scroll-progress" id="scrollProgress"></div>
+<div class="act-indicator" id="actIndicator">
+  <div class="act-dot active" data-act="0"></div>
+  <div class="act-dot" data-act="1"></div>
+  <div class="act-dot" data-act="2"></div>
+  <div class="act-dot" data-act="3"></div>
+</div>
+
+<canvas id="particles-canvas"></canvas>
+
+<!-- Custom Cursor Elements -->
+<div class="cursor-main" id="cursorMain"></div>
+<div class="cursor-trail" id="trail1"></div>
+<div class="cursor-trail" id="trail2"></div>
+<div class="cursor-trail" id="trail3"></div>
+
+<div id="scroll-container">
+
+  <!-- HERO -->
+  <section id="hero">
+    <div class="hero-bg-overlay"></div>
+    <div class="floating-shape shape-1"></div>
+    <div class="floating-shape shape-2"></div>
+    <div class="floating-shape shape-3"></div>
+    <div class="floating-shape shape-4"></div>
+    <div class="floating-shape shape-5"></div>
+    <div class="hero-content">
+      <h1 class="hero-title">POPPU WORLD</h1>
+      <p class="hero-tagline">Where learning meets magic</p>
+      <p class="hero-subtitle">🌟 A joyful adventure for curious little minds 🌟</p>
+    </div>
+    <div class="hero-scroll-hint">
+      <span>Discover the magic</span>
+      <div class="scroll-arrow"></div>
+    </div>
+  </section>
+
+  <!-- ACT 1: FOREST -->
+  <section class="section" id="act-forest">
+    <div class="section-content">
+      <div class="act-label">Act I</div>
+      <h2 class="section-title">Welcome to the<br>Magical Forest</h2>
+      <p class="section-desc">Meet Poppu, your friendly guide through a world of wonder. Every tree holds a secret, every flower a new friend.</p>
+      <div class="poppu-reveal">
+        <span class="poppu-face">😊</span>
+      </div>
+      <div class="forest-elements">
+        <span class="forest-item">🌳</span>
+        <span class="forest-item">🌸</span>
+        <span class="forest-item">🦋</span>
+        <span class="forest-item">🍄</span>
+        <span class="forest-item">⭐</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACT 2: GAMES -->
+  <section class="section" id="act-games">
+    <div class="section-content">
+      <div class="act-label">Act II</div>
+      <h2 class="section-title">Fun Learning Games</h2>
+      <p class="section-desc">Play, laugh, and grow with games designed by early childhood experts</p>
+      <div class="games-grid">
+        <div class="game-card">
+          <span class="game-icon">🔤</span>
+          <h3 class="game-title">ABC Blocks</h3>
+          <p class="game-desc">Build letters and words with colorful blocks. Drag, stack, and spell your way through the alphabet!</p>
+        </div>
+        <div class="game-card">
+          <span class="game-icon">🔢</span>
+          <h3 class="game-title">123 Count</h3>
+          <p class="game-desc">Count bouncing animals, stack numbered rings, and discover the joy of numbers through play.</p>
+        </div>
+        <div class="game-card">
+          <span class="game-icon">🎨</span>
+          <h3 class="game-title">Colors & Shapes</h3>
+          <p class="game-desc">Match colors, sort shapes, and paint the world. A rainbow of creativity awaits!</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACT 3: FRIENDS -->
+  <section class="section" id="act-friends">
+    <div class="section-content">
+      <div class="act-label">Act III</div>
+      <h2 class="section-title">Meet Your Friends</h2>
+      <p class="section-desc">Every adventure is better with friends by your side</p>
+      <div class="friends-grid">
+        <div class="friend-card">
+          <div class="friend-avatar friend-zaza">🦊</div>
+          <h3 class="friend-name">Zaza</h3>
+          <p class="friend-role">The Curious Fox</p>
+          <p class="friend-desc">Zaza loves to explore and ask questions. She'll help you discover something new every day!</p>
+        </div>
+        <div class="friend-card">
+          <div class="friend-avatar friend-peeky">🐥</div>
+          <h3 class="friend-name">Peeky</h3>
+          <p class="friend-role">The Playful Chick</p>
+          <p class="friend-desc">Peeky brings laughter and joy wherever he goes. He makes every game extra fun!</p>
+        </div>
+        <div class="friend-card">
+          <div class="friend-avatar friend-orby">🐢</div>
+          <h3 class="friend-name">Orby</h3>
+          <p class="friend-role">The Wise Turtle</p>
+          <p class="friend-desc">Orby takes things slow and steady. He knows that patience is the key to mastering every skill.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACT 4: CTA -->
+  <section class="section" id="act-cta">
+    <div class="section-content">
+      <div class="act-label">Act IV</div>
+      <h2 class="section-title">Begin Your<br>Adventure Today</h2>
+      <div class="cta-box">
+        <h3 class="cta-title">Ready to Play?</h3>
+        <p class="cta-desc">Join thousands of families exploring Poppu World. Learning has never been this magical!</p>
+        <a href="#" class="cta-button">Play Now — It's Free!</a>
+        <div class="store-badges">
+          <a href="#" class="store-badge">📱 App Store</a>
+          <a href="#" class="store-badge">🤖 Google Play</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ===== DETECT MOBILE =====
+const isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || window.innerWidth < 768;
+const PARTICLE_COUNT = isMobile ? 300 : 800;
+
+// ===== THREE.JS PARTICLES =====
+const canvas = document.getElementById('particles-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.z = 30;
+
+const geometry = new THREE.BufferGeometry();
+const positions = new Float32Array(PARTICLE_COUNT * 3);
+const colors = new Float32Array(PARTICLE_COUNT * 3);
+const sizes = new Float32Array(PARTICLE_COUNT);
+
+const colorPalette = [
+  new THREE.Color('#FFC64D'), // gold
+  new THREE.Color('#B7E0C9'), // mint
+  new THREE.Color('#FF9AA2'), // pink
+  new THREE.Color('#FFDAC1'), // peach
+  new THREE.Color('#FFFFFF'), // white
+  new THREE.Color('#E8D5B7'), // warm cream
+];
+
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  positions[i * 3] = (Math.random() - 0.5) * 50;
+  positions[i * 3 + 1] = (Math.random() - 0.5) * 50;
+  positions[i * 3 + 2] = (Math.random() - 0.5) * 20;
+  
+  const color = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+  colors[i * 3] = color.r;
+  colors[i * 3 + 1] = color.g;
+  colors[i * 3 + 2] = color.b;
+  
+  sizes[i] = Math.random() * 0.25 + 0.05;
+}
+
+geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+const material = new THREE.PointsMaterial({
+  size: 0.15,
+  vertexColors: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  transparent: true,
+  opacity: 0.6,
+});
+
+const particles = new THREE.Points(geometry, material);
+scene.add(particles);
+
+function animate() {
+  requestAnimationFrame(animate);
+  
+  particles.rotation.x += 0.0002;
+  particles.rotation.y += 0.0003;
+  
+  // Gentle floating motion
+  const posArr = particles.geometry.attributes.position.array;
+  const time = Date.now() * 0.0005;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const i3 = i * 3;
+    posArr[i3 + 1] += Math.sin(time + posArr[i3]) * 0.002;
+  }
+  particles.geometry.attributes.position.needsUpdate = true;
+  
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// ===== CURSOR SYSTEM =====
+const cursorMain = document.getElementById('cursorMain');
+const trails = [
+  document.getElementById('trail1'),
+  document.getElementById('trail2'),
+  document.getElementById('trail3'),
+];
+
+let mouseX = window.innerWidth / 2;
+let mouseY = window.innerHeight / 2;
+let cursorX = mouseX, cursorY = mouseY;
+const trailHistory = trails.map(() => ({ x: mouseX, y: mouseY }));
+
+document.addEventListener('mousemove', (e) => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+});
+
+document.addEventListener('mousedown', () => cursorMain.classList.add('clicking'));
+document.addEventListener('mouseup', () => cursorMain.classList.remove('clicking'));
+
+// Magnetic snap to interactive elements
+const magneticTargets = document.querySelectorAll('.game-card, .friend-card, .cta-button, .store-badge');
+let magneticActive = false;
+
+magneticTargets.forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cursorMain.classList.add('magnetic');
+    magneticActive = true;
+  });
+  el.addEventListener('mouseleave', () => {
+    cursorMain.classList.remove('magnetic');
+    magneticActive = false;
+  });
+});
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function updateCursor() {
+  const speed = magneticActive ? 0.15 : 0.18;
+  cursorX = lerp(cursorX, mouseX, speed);
+  cursorY = lerp(cursorY, mouseY, speed);
+  
+  cursorMain.style.left = cursorX + 'px';
+  cursorMain.style.top = cursorY + 'px';
+  
+  // Trail elements with increasing delay
+  trails.forEach((trail, i) => {
+    const delay = (i + 1) * 0.08;
+    trailHistory[i].x = lerp(trailHistory[i].x, cursorX, delay);
+    trailHistory[i].y = lerp(trailHistory[i].y, cursorY, delay);
+    trail.style.left = trailHistory[i].x + 'px';
+    trail.style.top = trailHistory[i].y + 'px';
+  });
+  
+  requestAnimationFrame(updateCursor);
+}
+updateCursor();
+
+// ===== ACT DETECTION & COLOR SHIFT =====
+const scrollProgress = document.getElementById('scrollProgress');
+const actDots = document.querySelectorAll('.act-dot');
+const body = document.body;
+
+const actRanges = [
+  { name: 'act-forest',  start: 0,   end: 0.25 },
+  { name: 'act-games',   start: 0.25, end: 0.55 },
+  { name: 'act-friends', start: 0.55, end: 0.80 },
+  { name: 'act-cta',     start: 0.80, end: 1.0  },
+];
+
+function getCurrentAct(ratio) {
+  for (let i = 0; i < actRanges.length; i++) {
+    if (ratio >= actRanges[i].start && ratio <= actRanges[i].end) return i;
+  }
+  return 0;
+}
+
+window.addEventListener('scroll', () => {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const ratio = docHeight > 0 ? Math.min(scrollTop / docHeight, 1) : 0;
+  
+  scrollProgress.style.width = (ratio * 100) + '%';
+  
+  const actIndex = getCurrentAct(ratio);
+  actDots.forEach((dot, i) => dot.classList.toggle('active', i === actIndex));
+  
+  // Update body class for cursor color
+  actRanges.forEach(a => body.classList.remove(a.name));
+  body.classList.add(actRanges[actIndex].name);
+});
+
+// ===== SECTION VISIBILITY =====
+const sectionContents = document.querySelectorAll('.section-content');
+const friendCards = document.querySelectorAll('.friend-card');
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.2 });
+
+sectionContents.forEach(el => observer.observe(el));
+friendCards.forEach(el => observer.observe(el));
+
+// ===== INITIAL STATE =====
+document.addEventListener('DOMContentLoaded', () => {
+  document.body.style.cursor = 'none';
+});
+</script>
+
+</body>
+</html>
